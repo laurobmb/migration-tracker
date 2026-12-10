@@ -1,0 +1,76 @@
+---
+- name: Criar Usuários via HTTPS (Extração Robusta)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # Carregue o .env antes de executar: set -a && source .env && set +a
+    api_url: "{{ lookup('env', 'API_URL') | default('http://localhost:8082', true) }}"
+    admin_user: "{{ lookup('env', 'ADMIN_USER') | default('admin', true) }}"
+    admin_pass: "{{ lookup('env', 'ADMIN_PASSWORD') }}"
+
+    new_users:
+      - username: "ansible.https"
+        password: "{{ lookup('env', 'NEW_USER_PASSWORD') | default('ChangeMe123!', true) }}"
+        role: "admin"
+        email: "ansible-https@example.com"
+
+  tasks:
+    # 1. LOGIN
+    - name: Fazer Login (HTTPS)
+      ansible.builtin.uri:
+        url: "{{ api_url }}/login"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          username: "{{ admin_user }}"
+          password: "{{ admin_pass }}"
+        status_code: [200, 302]
+        follow_redirects: none
+        validate_certs: no
+      register: login_result
+
+    # 2. EXTRAÇÃO (MÉTODO SIMPLIFICADO)
+    # Em vez de regex complexo com grupos, usamos findall para pegar o valor exato
+    - name: Extrair Cookie da Sessão
+      set_fact:
+        mysession_cookie: >-
+          {{ 
+            (login_result.set_cookie | regex_findall('mysession=([^;]+)')) | first | default('') 
+          }}
+
+    # 3. VALIDAÇÃO
+    - name: Debug do Cookie Extraído
+      debug:
+        msg: "Cookie recuperado: {{ mysession_cookie }}"
+
+    - name: Validar Sucesso do Login
+      fail:
+        msg: "Falha! Não foi possível extrair o cookie do header: {{ login_result.set_cookie }}"
+      when: mysession_cookie == ""
+
+    # 4. CRIAÇÃO
+    - name: Criar novos usuários
+      ansible.builtin.uri:
+        url: "{{ api_url }}/config/users/create"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          username: "{{ item.username }}"
+          password: "{{ item.password }}"
+          role: "{{ item.role }}"
+          email: "{{ item.email }}"
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        status_code: [200, 302]
+        follow_redirects: yes
+        validate_certs: no
+      loop: "{{ new_users }}"
+      register: create_result
+      
+    - name: Resultado Final
+      debug:
+        msg: "Usuário {{ item.item.username }} criado com sucesso."
+      loop: "{{ create_result.results }}"
+      loop_control:
+        label: "{{ item.item.username }}"

@@ -1,0 +1,28 @@
+title = "Migration Tracker Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ansible-vault-block"
+description = "Detect committed Ansible Vault encrypted blocks"
+regex = '''\$ANSIBLE_VAULT;'''
+tags = ["secret", "ansible"]
+
+[[rules]]
+id = "gcp-oauth-client-id-filename"
+description = "Detect Google OAuth client secret filenames or IDs"
+regex = '''[0-9]{10,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com'''
+tags = ["secret", "gcp"]
+
+[allowlist]
+description = "Allow example and test fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''_test\.go$''',
+  '''^kubernetes/base/secret\.yml$''',
+]
+stopwords = [
+  "change_me",
+  "CHANGE_ME",
+]

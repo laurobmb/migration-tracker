@@ -1,0 +1,12 @@
+:80 {
+    reverse_proxy migration-tracker-api:8082
+    
+    encode gzip zstd
+    
+    # IMPORTANTE: Remova ou comente a linha 'tls internal'
+    # tls internal 
+    
+    log {
+        output file /data/access.log
+    }
+}

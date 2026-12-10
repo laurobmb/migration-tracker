@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # --- Aplicação Go (Migration Tracker) ---
+  app:
+    build: .
+    container_name: migration-tracker-api
+    image: quay.io/lagomes/migration-tracker-api:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      - GIN_MODE=release
+      - PORT=8082
+      - DB_HOST=db
+      - DB_USER=${DB_USER:-migration_user}
+      - DB_PASSWORD=${DB_PASSWORD:-change_me_db_password}
+      - DB_NAME=migration_tracker
+      - DB_PORT=5432
+      - SESSION_SECRET=${SESSION_SECRET:-change_me_local_session_secret}
+      - TZ=America/Sao_Paulo
+    depends_on:
+      - db
+    # -----------------------------------------------------------
+    # CORREÇÃO AQUI: Removemos a exposição de porta do APP.
+    # O Caddy vai conversar com ele pela rede interna do Docker.
+    # -----------------------------------------------------------
+    # ports:
+    #  - "8080:8080"
+
+  # --- PostgreSQL ---
+  db:
+    image: postgres:15-alpine
+    container_name: migration-tracker-compose-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${DB_USER:-migration_user}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-change_me_db_password}
+      - POSTGRES_DB=migration_tracker
+      - TZ=America/Sao_Paulo
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5440:5432"
+
+  # --- PROMETHEUS (Coleta Métricas) ---
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: migration-tracker-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:Z
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+    ports:
+      - "9191:9090"
+    depends_on:
+      - app
+
+  # --- GRAFANA (Visualiza Métricas) ---
+  grafana:
+    image: grafana/grafana:latest
+    container_name: migration-tracker-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      # Provisionamento automático (DataSource e Dashboard)
+      - ./grafana/provisioning:/etc/grafana/provisioning:Z
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:Z
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  caddy:
+    image: caddy:alpine
+    restart: unless-stopped
+    ports:
+      - "8181:80"
+      - "8443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - ./Caddyfile:/etc/caddy/Caddyfile:Z
+    depends_on:
+      - app
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data:
+  caddy_data:
+  caddy_config:

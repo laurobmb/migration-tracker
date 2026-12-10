@@ -1,0 +1,128 @@
+---
+- name: Hook de Migração - Atualizar Status de VM (Melhorado)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # Carregue o .env antes de executar: set -a && source .env && set +a
+    api_url: "{{ lookup('env', 'API_URL') | default('http://localhost:8082', true) }}"
+    admin_user: "{{ lookup('env', 'ADMIN_USER') | default('admin', true) }}"
+    admin_pass: "{{ lookup('env', 'ADMIN_PASSWORD') }}"
+    
+    # --- CONFIGURAÇÃO ---
+    target_vm_name: "lalabr-proxy-sq-01"  # Nome EXATO do hostname no banco
+    target_status: "MIGRATING"  # Status desejado: PRE_CHECK, APPROVED, MIGRATING, CUTOVER, POS_CHECK, COMPLETED, ROLLBACK
+    note: "Hook via Ansible"  # Nota opcional
+
+  tasks:
+    # 1. LOGIN
+    - name: Fazer Login
+      ansible.builtin.uri:
+        url: "{{ api_url }}/login"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          username: "{{ admin_user }}"
+          password: "{{ admin_pass }}"
+        status_code: [200, 302, 401]
+        follow_redirects: none
+        validate_certs: no
+      register: login_result
+      failed_when: login_result.status == 401
+
+    - name: Extrair Cookie de Sessão
+      set_fact:
+        mysession_cookie: "{{ (login_result.set_cookie | regex_findall('mysession=([^;]+)')) | first | default('') }}"
+
+    - name: Validar Cookie Obtido
+      fail:
+        msg: "Falha ao obter cookie de sessão. Verifique usuário e senha."
+      when: mysession_cookie == ""
+
+    # 2. BUSCAR VM (usando filtro hostname - busca parcial com ILIKE)
+    - name: Buscar VM no Dashboard
+      ansible.builtin.uri:
+        url: "{{ api_url }}/dashboard?hostname={{ target_vm_name }}"
+        method: GET
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        return_content: yes
+        validate_certs: no
+        status_code: [200, 302]
+      register: search_result
+
+    # 3. SALVAR HTML PARA DEBUG
+    - name: "💾 Salvar HTML retornado para debug"
+      ansible.builtin.copy:
+        content: "{{ search_result.content }}"
+        dest: "/tmp/debug_dashboard_{{ target_vm_name }}.html"
+        mode: '0644'
+      ignore_errors: yes
+
+    # 4. EXTRAIR ID DA VM (Regex melhorado - múltiplas tentativas)
+    - name: Tentar Extrair ID - Método 1 (checkbox com name='ids[]')
+      set_fact:
+        found_vm_id: "{{ search_result.content | regex_findall('name=[\\'\"&quot;]ids\\[\\][\\'\"&quot;][^>]*value=[\\'\"&quot;](\\d+)[\\'\"&quot;]') | first | default('') }}"
+      when: found_vm_id | default('') == ''
+
+    - name: Tentar Extrair ID - Método 2 (checkbox mais flexível)
+      set_fact:
+        found_vm_id: "{{ search_result.content | regex_findall('value=[\\'\"&quot;](\\d+)[\\'\"&quot;][^>]*name=[\\'\"&quot;]ids\\[\\]') | first | default('') }}"
+      when: found_vm_id | default('') == ''
+
+    - name: Tentar Extrair ID - Método 3 (procurar pelo hostname na linha e pegar ID da mesma linha)
+      set_fact:
+        found_vm_id: "{{ (search_result.content | regex_findall('(?:<tr[^>]*>.*?' + target_vm_name + '.*?</tr>)') | first | default('') | regex_findall('value=[\\'\"&quot;](\\d+)[\\'\"&quot;]')) | first | default('') }}"
+      when: found_vm_id | default('') == ''
+
+    - name: Verificar se hostname existe no HTML
+      set_fact:
+        hostname_found: "{{ 'SIM' if (target_vm_name in search_result.content) else 'NÃO' }}"
+
+    - name: Exibir Debug de Busca
+      debug:
+        msg:
+          - "Hostname encontrado no HTML: {{ hostname_found }}"
+          - "ID extraído: {{ found_vm_id | default('NENHUM') }}"
+          - "HTML salvo em: /tmp/debug_dashboard_{{ target_vm_name }}.html"
+
+    # 5. VALIDAÇÃO
+    - name: Validar se VM foi encontrada
+      fail: 
+        msg: |
+          ❌ ERRO: VM '{{ target_vm_name }}' não encontrada.
+          
+          Possíveis causas:
+          1. O hostname não existe exatamente como '{{ target_vm_name }}' no banco de dados
+          2. A busca usa ILIKE parcial, então verifique se há variações no nome
+          3. O HTML não contém o checkbox com o ID da VM
+          
+          Ações de diagnóstico:
+          1. Abra o arquivo: /tmp/debug_dashboard_{{ target_vm_name }}.html
+          2. Procure por '{{ target_vm_name }}' no arquivo (Ctrl+F)
+          3. Se encontrar, verifique o checkbox na mesma linha: <input type="checkbox" name="ids[]" value="X">
+          4. Verifique no banco: SELECT id, hostname FROM vms WHERE hostname ILIKE '%{{ target_vm_name }}%';
+          5. Certifique-se de usar o nome EXATO do hostname como está no banco
+      when: found_vm_id | default('') == ''
+
+    # 6. ATUALIZAR STATUS
+    - name: Atualizar Status da VM
+      ansible.builtin.uri:
+        url: "{{ api_url }}/bulk-update"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          "ids[]": "{{ found_vm_id }}"
+          status: "{{ target_status }}"
+          note: "{{ note }}"
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        status_code: [200, 302]
+        follow_redirects: yes
+        validate_certs: no
+      register: update_result
+
+    - name: "✅ Sucesso"
+      debug:
+        msg: "VM '{{ target_vm_name }}' (ID: {{ found_vm_id }}) atualizada para status '{{ target_status }}' com sucesso!"
+

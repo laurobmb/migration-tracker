@@ -1,0 +1,47 @@
+---
+- name: Configurar SMTP do Migration Tracker
+  hosts: localhost
+  gather_facts: no
+  vars:
+    ansible_python_interpreter: "/usr/bin/python3"
+    
+    # Carregue o .env antes de executar:
+    # set -a && source .env && set +a && ansible-playbook playbooks/configure-smtp.yml
+    db_host: "{{ lookup('env', 'DB_HOST') | default('localhost', true) }}"
+    db_port: "{{ (lookup('env', 'DB_PORT') | default('5433', true)) | int }}"
+    db_user: "{{ lookup('env', 'DB_USER') | default('migration_user', true) }}"
+    db_pass: "{{ lookup('env', 'DB_PASSWORD') }}"
+    db_name: "{{ lookup('env', 'DB_NAME') | default('migration_tracker', true) }}"
+
+    # Configurações de SMTP (lidas do .env / variáveis de ambiente)
+    smtp_config:
+      - { key: "smtp_host", value: "{{ lookup('env', 'SMTP_HOST') | default('smtp.gmail.com', true) }}" }
+      - { key: "smtp_port", value: "{{ lookup('env', 'SMTP_PORT') | default('587', true) }}" }
+      - { key: "smtp_user", value: "{{ lookup('env', 'SMTP_USER') }}" }
+      - { key: "smtp_pass", value: "{{ lookup('env', 'SMTP_PASS') }}" }
+      - { key: "email_from", value: "{{ lookup('env', 'EMAIL_FROM') }}" }
+      - { key: "email_to", value: "{{ lookup('env', 'EMAIL_TO') }}" }
+
+  tasks:
+    - name: Garantir que as configurações de SMTP existam no banco
+      community.postgresql.postgresql_query:
+        db: "{{ db_name }}"
+        login_host: "{{ db_host }}"
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_pass }}"
+        port: "{{ db_port }}"
+        query: >-
+          INSERT INTO app_configs (key, value)
+          VALUES ('{{ item.key }}', '{{ item.value }}')
+          ON CONFLICT (key) 
+          DO UPDATE SET value = EXCLUDED.value;
+      loop: "{{ smtp_config }}"
+      delegate_to: localhost
+      register: db_result
+
+    - name: Confirmar alterações
+      debug:
+        msg: "Configuração '{{ item.item.key }}' atualizada."
+      loop: "{{ db_result.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"

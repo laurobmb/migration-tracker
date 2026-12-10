@@ -1,0 +1,124 @@
+---
+# Playbook MELHORADO usando API JSON (mais confiável)
+- name: Hook de Migração - Atualizar Status via API JSON
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    # Carregue o .env antes de executar: set -a && source .env && set +a
+    api_url: "{{ lookup('env', 'API_URL') | default('http://localhost:8082', true) }}"
+    admin_user: "{{ lookup('env', 'ADMIN_USER') | default('admin', true) }}"
+    admin_pass: "{{ lookup('env', 'ADMIN_PASSWORD') }}"
+    
+    # --- CONFIGURAÇÃO ---
+    target_vm_name: "lalabr-proxy-sq-01"  # Nome EXATO do hostname no banco
+    target_status: "MIGRATING"  # Status desejado
+    note: "Hook via Ansible"  # Nota opcional
+
+  tasks:
+    # 1. LOGIN
+    - name: Fazer Login
+      ansible.builtin.uri:
+        url: "{{ api_url }}/login"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          username: "{{ admin_user }}"
+          password: "{{ admin_pass }}"
+        status_code: [200, 302, 401]
+        follow_redirects: none
+        validate_certs: no
+      register: login_result
+      failed_when: login_result.status == 401
+
+    - name: Extrair Cookie de Sessão
+      set_fact:
+        mysession_cookie: "{{ (login_result.set_cookie | regex_findall('mysession=([^;]+)')) | first | default('') }}"
+
+    - name: Validar Cookie
+      fail:
+        msg: "Falha ao obter cookie de sessão. Verifique usuário e senha."
+      when: mysession_cookie == ""
+
+    # 2. BUSCAR VM VIA API JSON (MUITO MAIS CONFIÁVEL)
+    - name: Buscar VM via API (busca exata)
+      ansible.builtin.uri:
+        url: "{{ api_url }}/api/vm?hostname={{ target_vm_name }}"
+        method: GET
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        return_content: yes
+        validate_certs: no
+        status_code: [200, 404]
+      register: vm_api_result
+
+    # 3. VERIFICAR SE ENCONTROU
+    - name: Verificar resultado da busca
+      set_fact:
+        vm_found: "{{ vm_api_result.status == 200 }}"
+        vm_data: "{{ vm_api_result.json | default({}) }}"
+
+    - name: Buscar por nome parcial se não encontrou exato
+      ansible.builtin.uri:
+        url: "{{ api_url }}/api/vms?hostname={{ target_vm_name }}"
+        method: GET
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        return_content: yes
+        validate_certs: no
+      register: vm_search_result
+      when: not vm_found
+
+    - name: Processar resultado da busca parcial
+      set_fact:
+        vm_found: "{{ vm_search_result.json.count | default(0) > 0 }}"
+        vm_data: "{{ vm_search_result.json.vms[0] | default({}) }}"
+        search_results: "{{ vm_search_result.json.vms | default([]) }}"
+      when: not vm_found and vm_search_result is defined
+
+    - name: Exibir resultados da busca
+      debug:
+        msg:
+          - "VM encontrada: {{ vm_found }}"
+          - "ID: {{ vm_data.id | default('N/A') }}"
+          - "Hostname: {{ vm_data.hostname | default('N/A') }}"
+          - "Status atual: {{ vm_data.status | default('N/A') }}"
+          - "Resultados parciais: {{ search_results | default([]) | length }}"
+
+    # 4. VALIDAÇÃO
+    - name: Validar se VM foi encontrada
+      fail:
+        msg: |
+          ❌ ERRO: VM '{{ target_vm_name }}' não encontrada.
+          
+          Possíveis causas:
+          1. O hostname não existe no banco de dados
+          2. O nome está diferente (maiúsculas/minúsculas, espaços, etc)
+          
+          Ações:
+          1. Verifique no banco: SELECT id, hostname FROM vms WHERE hostname ILIKE '%{{ target_vm_name }}%';
+          2. Use o nome EXATO do hostname como está no banco
+          3. Se encontrou resultados parciais, verifique: {{ search_results | default([]) | map(attribute='hostname') | list }}
+      when: not vm_found
+
+    # 5. ATUALIZAR STATUS
+    - name: Atualizar Status da VM
+      ansible.builtin.uri:
+        url: "{{ api_url }}/bulk-update"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          "ids[]": "{{ vm_data.id }}"
+          status: "{{ target_status }}"
+          note: "{{ note }}"
+        headers:
+          Cookie: "mysession={{ mysession_cookie }}"
+        status_code: [200, 302]
+        follow_redirects: yes
+        validate_certs: no
+      register: update_result
+
+    - name: "✅ Sucesso"
+      debug:
+        msg: "VM '{{ vm_data.hostname }}' (ID: {{ vm_data.id }}) atualizada de '{{ vm_data.status }}' para '{{ target_status }}' com sucesso!"
+

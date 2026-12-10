@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit KB - Migration Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+</head>
+<body class="bg-light">
+
+    {{ template "_menu.html" . }}
+
+    <div class="container mt-4" style="max-width: 1100px;">
+        
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/kb" class="text-decoration-none text-danger fw-bold">Knowledge Base</a></li>
+                <li class="breadcrumb-item active text-muted" aria-current="page">{{ if .IsNew }}New Article{{ else }}Editing Article #{{ .Problem.ID }}{{ end }}</li>
+            </ol>
+        </nav>
+
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card shadow border-0 mb-4">
+                    <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
+                        <h5 class="mb-0 text-dark fw-bold">
+                            {{ if .IsNew }}<i class="bi bi-plus-circle me-2 text-success"></i>Register Solution{{ else }}<i class="bi bi-pencil me-2 text-primary"></i>Issue Details{{ end }}
+                        </h5>
+                        {{ if not .IsNew }}
+                        <span class="badge bg-light text-dark border">Last edited: {{ .Problem.UpdatedAt.Format "01/02 15:04" }}</span>
+                        {{ end }}
+                    </div>
+                    <div class="card-body">
+                        <form action="/kb/save" method="POST">
+                            <input type="hidden" name="id" value="{{ .Problem.ID }}">
+                            
+                            <div class="mb-3 position-relative">
+                                <label class="form-label text-muted fw-bold small">ISSUE TITLE</label>
+                                <input type="text" id="kbTitle" class="form-control form-control-lg fw-bold" name="title" value="{{ .Problem.Title }}" required placeholder="Ex: Connectivity failure after migration" autocomplete="off">
+                                
+                                <div id="suggestionBox" class="list-group position-absolute w-100 shadow" style="z-index: 1000; display: none; margin-top: 5px;"></div>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted fw-bold small">SEVERITY</label>
+                                    <select class="form-select" name="severity">
+                                        <option value="LOW" {{ if eq .Problem.Severity "LOW" }}selected{{ end }}>LOW</option>
+                                        <option value="MEDIUM" {{ if eq .Problem.Severity "MEDIUM" }}selected{{ end }}>MEDIUM</option>
+                                        <option value="HIGH" {{ if eq .Problem.Severity "HIGH" }}selected{{ end }}>HIGH</option>
+                                        <option value="CRITICAL" {{ if eq .Problem.Severity "CRITICAL" }}selected{{ end }} class="fw-bold text-danger">CRITICAL</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted fw-bold small">AFFECTED VM (SOURCE)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light"><i class="bi bi-hdd-network"></i></span>
+                                        <input type="text" class="form-control" name="affected_vm" value="{{ .Problem.AffectedVM }}" placeholder="Ex: srv-db-01">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted fw-bold small">RED HAT CASE</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light text-danger"><i class="bi bi-life-preserver"></i></span>
+                                        <input type="text" class="form-control" name="rhel_case" value="{{ .Problem.RHELCase }}" placeholder="https://access.redhat.com/...">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label text-muted fw-bold small">DESCRIPTION (SYMPTOMS/LOGS)</label>
+                                <textarea class="form-control bg-light font-monospace small" name="description" rows="5" placeholder="Paste logs or describe the behavior here...">{{ .Problem.Description }}</textarea>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label text-success fw-bold small"><i class="bi bi-check-circle-fill me-1"></i> SOLUTION / WORKAROUND</label>
+                                <div class="p-1 border border-success rounded bg-success bg-opacity-10">
+                                    <textarea class="form-control border-0 bg-transparent" name="workaround" rows="8" placeholder="Step-by-step resolution details...">{{ .Problem.Workaround }}</textarea>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                                <a href="/kb" class="btn btn-outline-secondary">Cancel</a>
+                                <button type="submit" class="btn btn-danger fw-bold px-4">
+                                    <i class="bi bi-save me-1"></i> Save Record
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                {{ if not .IsNew }}
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-light fw-bold text-muted small">
+                        <i class="bi bi-clock-history me-2"></i>CHANGE HISTORY
+                    </div>
+                    <div class="list-group list-group-flush">
+                        {{ range .History }}
+                        <div class="list-group-item">
+                            <div class="d-flex w-100 justify-content-between mb-1">
+                                <small class="fw-bold text-primary">{{ .User.Username }}</small>
+                                <small class="text-muted" style="font-size: 0.75rem;">{{ .CreatedAt.Format "01/02 15:04" }}</small>
+                            </div>
+                            <p class="mb-0 small text-secondary">
+                                {{ if eq .ChangeType "CREATE" }}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success me-1">CREATED</span>
+                                {{ else }}
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary me-1">EDITED</span>
+                                {{ end }}
+                                Record updated.
+                            </p>
+                        </div>
+                        {{ else }}
+                        <div class="list-group-item text-center text-muted small p-4">
+                            No history recorded.
+                        </div>
+                        {{ end }}
+                    </div>
+                </div>
+                {{ else }}
+                <div class="alert alert-info border-0 shadow-sm">
+                    <h5 class="alert-heading h6 fw-bold"><i class="bi bi-info-circle me-2"></i>Tip</h5>
+                    <p class="small mb-0">
+                        Describe the issue with as much detail as possible. This helps the team find solutions quickly in future migration waves.
+                    </p>
+                </div>
+                {{ end }}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const titleInput = document.getElementById('kbTitle');
+            const suggestionBox = document.getElementById('suggestionBox');
+            let timeout = null;
+
+            titleInput.addEventListener('input', function() {
+                const query = this.value;
+                
+                // Limpa timer anterior (Debounce)
+                clearTimeout(timeout);
+
+                // Esconde se estiver vazio ou muito curto
+                if (query.length < 3) {
+                    suggestionBox.style.display = 'none';
+                    return;
+                }
+
+                // Espera 300ms após o usuário parar de digitar
+                timeout = setTimeout(() => {
+                    fetch('/api/kb/search?q=' + encodeURIComponent(query))
+                        .then(response => response.json())
+                        .then(data => {
+                            suggestionBox.innerHTML = '';
+                            
+                            if (data && data.length > 0) {
+                                // Cabeçalho de aviso
+                                const header = document.createElement('div');
+                                header.className = 'list-group-item list-group-item-warning small fw-bold';
+                                header.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i>Similar issues found:';
+                                suggestionBox.appendChild(header);
+
+                                data.forEach(item => {
+                                    const a = document.createElement('a');
+                                    a.href = '/kb/' + item.id; // Link para o artigo existente
+                                    a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                                    a.target = '_blank'; // Abre em outra aba para não perder o formulário atual
+                                    a.innerHTML = `<span>${item.title}</span> <small class="text-muted"><i class="bi bi-box-arrow-up-right"></i></small>`;
+                                    suggestionBox.appendChild(a);
+                                });
+                                suggestionBox.style.display = 'block';
+                            } else {
+                                suggestionBox.style.display = 'none';
+                            }
+                        })
+                        .catch(err => console.error('Error fetching suggestions:', err));
+                }, 300);
+            });
+
+            // Fecha a caixa se clicar fora
+            document.addEventListener('click', function(e) {
+                if (e.target !== titleInput && e.target !== suggestionBox) {
+                    suggestionBox.style.display = 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

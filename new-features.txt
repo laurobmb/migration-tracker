@@ -1,0 +1,27 @@
+alterar o refresh da rota /dashboard, quando altero o status da maquina o refresh acontece e os filtros somem, necessario que o filtros permancam apos a alteracao do status da maquina.
+
+preciso colocar um novo status chamado cutover e medir o tempo de status no cutover, e deve respeitar tudo que os outros status ja fazem e deve adicionar no schema.go, populate.go e nos demais arquivos que for necessario
+
+
+
+colcoar etiqueta na vm de tipo do cold ou warn, isso vai servir para identificar quais maquina sao cold ou warm, preciso que gere um grafico a mais na rota /kpi com as duas quantidades, esciolha um grafico mais adequado, essa etiqueta na maquina, deve estar presente no banco de dados, deve estar presente no populate.go, deve estar presente no schema.go
+
+pensar num backup via google drive para uma pasta compartilhada, criar um  botao no lado do export com o nome sync para que faca backup e manter vermelho se demorar mais que 5 min para fdazer p backup, colocar a possibilidade de criar uma goroutine
+
+colocar um kpi no grafico de tempo de maquina em status de incidente
+
+na funcao importCSV esta duplicando as entradas, quando importa por cima varias vezes, o import deveria sobrecrever o status da maquina sem mexer nos tempos que ja foram registrados, basicamente um update no status, colocar no CSV o status de precheck ou outro, existe um arquivo chamado maquinas.csv com um exemplo, mas precisa ser atualizado, julgo importante informar o STATUS no csv, Para resolver o problema de duplicação e permitir a atualização dos dados (Status, Cluster, Onda) via CSV sem perder o histórico de criação (created_at), precisamos fazer 3 ajustes:
+
+    Schema do Banco (cmd/admin/schema.go): O campo hostname precisa ser UNIQUE no banco de dados para que o SQL saiba diferenciar uma inserção de uma atualização.
+
+    Lógica de Importação (cmd/admin/import.go): Alterar de um simples INSERT para um INSERT ... ON CONFLICT DO UPDATE (Upsert).
+
+    Arquivo CSV (maquinas.csv): Adicionar a coluna de status.
+
+Aqui estão as alterações necessárias:
+
+pensar na possibilidade de separar os bancos de dados de incidentes e vms (possibilidade apenas, tem que checar as possibilidades dos KPIs), motivacao e ter trabalho selfhosted com incidentes e vms separadamente
+
+problema que marcos falou foi a falta de sincronia na alimentacao pos liberacao do cliente do status de pre check para liberado. validar a possibilidade de extrair dados do openshift para preencher o status, penso que no prometheus possa coletar e alimentar o banco dados, e melhorar os tempos e a fidelidade dos KPIs
+
+Traduzir para ingles toda a ferramenta.

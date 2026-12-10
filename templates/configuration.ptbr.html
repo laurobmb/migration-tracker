@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Configurações - Migration Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        .header-custom { background: linear-gradient(135deg, #cc0000 0%, #212529 90%); }
+        .btn-redhat { background-color: #cc0000; border-color: #b30000; color: white; }
+        .btn-redhat:hover { background-color: #990000; border-color: #800000; color: white; }
+        .nav-tabs .nav-link.active { color: #cc0000; font-weight: bold; border-top: 3px solid #cc0000; }
+        .nav-tabs .nav-link { color: #495057; }
+    </style>
+</head>
+<body class="bg-light">
+
+    {{ template "_menu.html" . }}
+
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card shadow border-0">
+                    <div class="card-header header-custom text-white py-3">
+                        <h4 class="mb-0"><i class="bi bi-gear-fill me-2"></i> Configurações do Sistema</h4>
+                    </div>
+                    
+                    <div class="card-body">
+                        <ul class="nav nav-tabs mb-4" id="configTabs" role="tablist">
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="users-tab" data-bs-toggle="tab" data-bs-target="#users" type="button" role="tab"><i class="bi bi-people-fill me-2"></i>Usuários</button>
+                            </li>
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="backup-tab" data-bs-toggle="tab" data-bs-target="#backup" type="button" role="tab"><i class="bi bi-google me-2"></i>Backup & Drive</button>
+                            </li>
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="integrations-tab" data-bs-toggle="tab" data-bs-target="#integrations" type="button" role="tab"><i class="bi bi-share-fill me-2"></i>Notificações</button>
+                            </li>
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="ovirt-tab" data-bs-toggle="tab" data-bs-target="#ovirt" type="button" role="tab"><i class="bi bi-box-seam me-2"></i>OpenShift Virtualization</button>
+                            </li>
+
+                        </ul>
+
+                        <div class="tab-content" id="configTabsContent">
+
+                            <div class="tab-pane fade show active" id="users" role="tabpanel">
+                                <div class="row">
+                                    <div class="col-md-8 border-end">
+                                        <h5 class="text-secondary mb-3">Time Atual</h5>
+                                        <div class="table-responsive">
+                                            <table class="table table-hover align-middle">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>Usuário</th>
+                                                        <th>Email</th>
+                                                        <th>Perfil</th>
+                                                        <th>Criado em</th>
+                                                        <th class="text-end">Ações</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {{ range .Users }}
+                                                    <tr>
+                                                        <td class="fw-bold">
+                                                            <i class="bi bi-person-circle text-secondary me-2"></i>{{ .Username }}
+                                                        </td>
+                                                        <td>{{ .Email }}</td>
+                                                        <td>
+                                                            {{ if eq .Role "admin" }}
+                                                                <span class="badge bg-danger">Admin</span>
+                                                            {{ else }}
+                                                                <span class="badge bg-primary">User</span>
+                                                            {{ end }}
+                                                        </td>
+                                                        <td class="small text-muted">{{ .CreatedAt.Format "02/01/2006" }}</td>
+                                                        <td class="text-end">
+                                                            <form action="/config/users/delete/{{.ID}}" method="POST" onsubmit="return confirm('Tem certeza que deseja desativar este usuário? O histórico dele será mantido.');" style="display:inline;">
+                                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Desativar Acesso">
+                                                                    <i class="bi bi-trash"></i>
+                                                                </button>
+                                                            </form>
+                                                        </td>
+                                                    </tr>
+                                                    {{ end }}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                            
+                                    <div class="col-md-4">
+                                        <div class="card bg-light border-0">
+                                            <div class="card-body">
+                                                <h6 class="fw-bold mb-3"><i class="bi bi-person-plus-fill"></i> Novo Usuário</h6>
+                                                <form action="/config/users/create" method="POST">
+                                                    <div class="mb-3">
+                                                        <label class="form-label small">Username</label>
+                                                        <input type="text" name="username" class="form-control" required placeholder="ex: joao.silva">
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small">Email</label>
+                                                        <input type="email" name="email" class="form-control" placeholder="usuario@empresa.com">
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small">Senha Inicial</label>
+                                                        <input type="password" name="password" class="form-control" required>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label small">Perfil</label>
+                                                        <select name="role" class="form-select">
+                                                            <option value="user">Usuário (Padrão)</option>
+                                                            <option value="admin">Administrador</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="d-grid">
+                                                        <button type="submit" class="btn btn-success">Cadastrar</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="backup" role="tabpanel">
+                                <form action="/config/save" method="POST" enctype="multipart/form-data">
+                                    <div class="row">
+                                        <div class="col-md-12 mb-3">
+                                            <div class="alert alert-info border-info small">
+                                                <i class="bi bi-info-circle-fill"></i> Configure o envio automático de dumps do banco e relatórios CSV para o Google Drive.
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">Arquivo credentials.json</label>
+                                            <input type="file" name="credentials_json" class="form-control" accept=".json">
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">ID da Pasta (Folder ID)</label>
+                                            <input type="text" name="folder_id" class="form-control" value="{{ .FolderID }}" placeholder="Ex: 1A2b3C...">
+                                        </div>
+                                    </div>
+
+                                    {{ if .AuthURL }}
+                                    <div class="alert alert-warning border-warning">
+                                        <h6><i class="bi bi-shield-lock"></i> Autenticação Pendente</h6>
+                                        <ol class="mb-2 small">
+                                            <li><a href="{{ .AuthURL }}" target="_blank" class="fw-bold">Clique aqui para autorizar no Google</a></li>
+                                            <li>Copie o código gerado e cole abaixo.</li>
+                                        </ol>
+                                        <input type="text" name="auth_code" class="form-control" placeholder="Cole o código de autorização aqui">
+                                    </div>
+                                    {{ else }}
+                                    <div class="alert alert-success border-success py-2">
+                                        <i class="bi bi-check-circle-fill"></i> <strong>Token Válido!</strong> Sistema autorizado.
+                                    </div>
+                                    {{ end }}
+
+                                    <div class="d-flex justify-content-between align-items-center mt-3 border-top pt-3">
+                                        <small class="text-muted">Último Backup: {{ if .LastRun }}{{ .LastRun }}{{ else }}Nunca{{ end }}</small>
+                                        <button type="submit" class="btn btn-redhat"><i class="bi bi-save"></i> Salvar Configuração Drive</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="tab-pane fade" id="integrations" role="tabpanel">
+                                <form action="/config/integrations" method="POST">
+                                    
+                                    <h5 class="text-secondary border-bottom pb-2 mb-3"><i class="bi bi-slack"></i> Slack</h5>
+                                    <div class="row mb-4">
+                                        <div class="col-md-10">
+                                            <label class="form-label">Webhook URL</label>
+                                            <input type="password" name="slack_webhook_url" class="form-control" value="{{ index .Integrations "slack_webhook_url" }}" placeholder="https://hooks.slack.com/services/...">
+                                        </div>
+                                        <div class="col-md-2 d-flex align-items-end">
+                                            <button type="button" onclick="testIntegration('slack', this)" class="btn btn-outline-secondary w-100">Testar</button>
+                                        </div>
+                                    </div>
+
+                                    <h5 class="text-secondary border-bottom pb-2 mb-3"><i class="bi bi-microsoft-teams"></i> Microsoft Teams</h5>
+                                    <div class="row mb-4">
+                                        <div class="col-md-10">
+                                            <label class="form-label">Webhook URL</label>
+                                            <input type="password" name="teams_webhook_url" class="form-control" value="{{ index .Integrations "teams_webhook_url" }}" placeholder="https://outlook.office.com/webhook/...">
+                                        </div>
+                                        <div class="col-md-2 d-flex align-items-end">
+                                            <button type="button" onclick="testIntegration('teams', this)" class="btn btn-outline-secondary w-100">Testar</button>
+                                        </div>
+                                    </div>
+
+                                    <h5 class="text-secondary border-bottom pb-2 mb-3"><i class="bi bi-envelope-at"></i> Email (SMTP)</h5>
+                                    <div class="row g-3">
+                                        <div class="col-md-8">
+                                            <label class="form-label">SMTP Host</label>
+                                            <input type="text" name="smtp_host" class="form-control" value="{{ index .Integrations "smtp_host" }}" placeholder="smtp.gmail.com">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Porta</label>
+                                            <input type="text" name="smtp_port" class="form-control" value="{{ index .Integrations "smtp_port" }}" placeholder="587">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Usuário SMTP</label>
+                                            <input type="text" name="smtp_user" class="form-control" value="{{ index .Integrations "smtp_user" }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Senha SMTP</label>
+                                            <input type="password" name="smtp_pass" class="form-control" value="{{ index .Integrations "smtp_pass" }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">De (Remetente)</label>
+                                            <input type="text" name="email_from" class="form-control" value="{{ index .Integrations "email_from" }}" placeholder="noreply@empresa.com">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Para (Destinatário)</label>
+                                            <div class="input-group">
+                                                <input type="text" name="email_to" class="form-control" value="{{ index .Integrations "email_to" }}" placeholder="alertas@empresa.com">
+                                                <button type="button" onclick="testIntegration('email', this)" class="btn btn-outline-secondary">Testar</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4 pt-3 border-top text-end">
+                                        <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-save"></i> Salvar Integrações</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="tab-pane fade" id="ovirt" role="tabpanel">
+                                <form action="/config/integrations" method="POST">
+                                    <div class="alert alert-light border small mb-4">
+                                        <i class="bi bi-info-circle-fill text-primary"></i> 
+                                        Configure a conexão com o <strong>Inventory Service</strong> do Red Hat Migration Toolkit for Virtualization (MTV/Forklift) para importar VMs automaticamente.
+                                        <br>
+                                        URL Exemplo: <code>https://inventory-openshift-mtv.apps.cluster.com/providers/vsphere/[PROVIDER-ID]/vms</code>
+                                    </div>
+
+                                    <div class="row mb-3">
+                                        <div class="col-md-12 mb-3">
+                                            <label class="form-label fw-bold">URL do Inventário (Endpoint de VMs)</label>
+                                            <input type="text" name="forklift_url" class="form-control" value="{{ index .Integrations "forklift_url" }}" placeholder="https://...">
+                                        </div>
+
+                                        <div class="col-md-12 mb-3">
+                                            <label class="form-label fw-bold">URL da API do OpenShift (K8s API)</label>
+                                            <div class="input-group">
+                                                <span class="input-group-text"><i class="bi bi-hdd-network"></i></span>
+                                                <input type="text" name="ocp_api_url" class="form-control" value="{{ index .Integrations "ocp_api_url" }}" placeholder="https://api.cluster.com:6443">
+                                            </div>
+                                            <div class="form-text">Usada para monitorar o status dos CRDs de Migração (Sync Status).</div>
+                                        </div>
+                                        
+                                        <div class="col-md-12 mb-4">
+                                            <label class="form-label fw-bold">Service Account Token (Bearer)</label>
+                                            <div class="input-group">
+                                                <input type="password" name="forklift_token" class="form-control" value="{{ index .Integrations "forklift_token" }}" placeholder="eyJhbGciOiJ...">
+                                                </div>
+                                            <div class="form-text">O token deve ter permissão de leitura no namespace do MTV.</div>
+                                        </div>
+                                    </div>
+
+
+
+                                    <div class="accordion mb-4" id="accordionHelpMTV">
+                                        <div class="accordion-item">
+                                            <h2 class="accordion-header" id="headingHelp">
+                                                <button class="accordion-button collapsed bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseHelp" aria-expanded="false" aria-controls="collapseHelp">
+                                                    <i class="bi bi-book-half me-2"></i> <strong>Guia Rápido: Como obter as credenciais?</strong>
+                                                </button>
+                                            </h2>
+                                            <div id="collapseHelp" class="accordion-collapse collapse" aria-labelledby="headingHelp" data-bs-parent="#accordionHelpMTV">
+                                                <div class="accordion-body">
+                                                    
+                                                    <h6 class="fw-bold text-primary mt-2">1. Criar ServiceAccount e Gerar Token</h6>
+                                                    <p class="small text-muted mb-2">Execute no terminal do OpenShift para criar um usuário de serviço com permissão de leitura:</p>
+                                                    <div class="position-relative mb-3">
+                                                        <pre class="bg-dark text-white p-3 rounded small"><code># 1. Criar a ServiceAccount no namespace do MTV
+                                    oc create sa migration-tracker -n openshift-mtv
+                                    
+                                    # 2. Dar permissão de visualização (View)
+                                    oc adm policy add-cluster-role-to-user view -z migration-tracker -n openshift-mtv
+                                    
+                                    # 3. Gerar um Token de longa duração (ex: 1 ano)
+                                    oc create token migration-tracker -n openshift-mtv --duration=8760h</code></pre>
+                                                        <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-2 opacity-75" onclick="copyToClipboard(this)">
+                                                            <i class="bi bi-clipboard"></i>
+                                                        </button>
+                                                    </div>
+                                    
+                                                    <h6 class="fw-bold text-primary mt-4">2. Obter o Provider ID (VMware)</h6>
+                                                    <p class="small text-muted mb-2">Descubra o ID único do seu vCenter cadastrado no Forklift:</p>
+                                                    <div class="position-relative mb-3">
+                                                        <pre class="bg-dark text-white p-3 rounded small"><code># 1. Listar todos os providers para pegar o NOME
+                                    oc get providers -n openshift-mtv
+                                    
+                                    # 2. Pegar o UID (Copie o resultado deste comando)
+                                    # Substitua 'my-vcenter' pelo nome encontrado acima
+                                    oc get provider my-vcenter -n openshift-mtv -o jsonpath='{.metadata.uid}'</code></pre>
+                                                        <button class="btn btn-sm btn-light position-absolute top-0 end-0 m-2 opacity-75" onclick="copyToClipboard(this)">
+                                                            <i class="bi bi-clipboard"></i>
+                                                        </button>
+                                                    </div>
+                                    
+                                                    <div class="alert alert-warning small mt-3">
+                                                        <i class="bi bi-exclamation-triangle"></i> <strong>Importante:</strong> A URL final deve seguir o formato:<br>
+                                                        <code>https://[HOST-DO-INVENTORY]/providers/vsphere/<strong>[PROVIDER-ID]</strong>/vms</code>
+                                                    </div>
+                                    
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+
+                                    <div class="mt-4 pt-3 border-top text-end">
+                                        <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-save"></i> Salvar Configuração MTV</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <strong class="me-auto" id="toastTitle">Notificação</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body" id="toastMessage"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+    <script src="/static/js/configuration.js"></script>
+</body>
+</html>

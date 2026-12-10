@@ -1,0 +1,17 @@
+hostname,cluster,wave,estimated_hours,status,type
+br-core-001,Cluster-Alpha,Onda-01,4.5,COMPLETED,cold
+br-core-002,Cluster-Alpha,Onda-01,4.5,COMPLETED,warm
+br-core-003,Cluster-Alpha,Onda-01,6.0,COMPLETED,warm
+br-core-004,Cluster-Alpha,Onda-01,3.5,COMPLETED,cold
+br-core-005,Cluster-Alpha,Onda-01,3.5,COMPLETED,cold
+br-db-001,Cluster-Alpha,Onda-01,8.0,COMPLETED,cold
+br-db-002,Cluster-Alpha,Onda-01,8.5,COMPLETED,cold
+br-app-fin-01,Cluster-Bravo,Onda-02,5.0,COMPLETED,warm
+br-proxy-sq-01,Cluster-Lima,Onda-10,3.0,PRE_CHECK,warm
+br-proxy-sq-02,Cluster-Lima,Onda-10,3.0,PRE_CHECK,cold
+br-vpn-conc-01,Cluster-Mike,Onda-10,4.0,PRE_CHECK,cold
+br-vpn-conc-02,Cluster-Mike,Onda-10,4.0,PRE_CHECK,warm
+br-jump-host-01,Cluster-Mike,Onda-10,2.0,PRE_CHECK,warm
+br-jump-host-02,Cluster-Mike,Onda-10,2.0,PRE_CHECK,cold
+br-temp-vm-99,Cluster-Temp,Onda-10,1.0,PRE_CHECK,warm
+br-temp-vm-100,Cluster-Temp,Onda-10,1.0,ROLLBACK,cold

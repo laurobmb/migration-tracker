@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Incident Management - Migration Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        /* Ajuste para textos longos na tabela */
+        .desc-cell {
+            max-width: 350px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* Estilo da etiqueta de problema conhecido */
+        .kp-badge {
+            font-size: 0.75em;
+            margin-bottom: 4px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    {{ template "_menu.html" . }}
+    
+<div class="container pb-5">
+    
+    <div class="row mb-4 align-items-end">
+        <div class="col-md-7">
+            <h3 class="mb-1">
+                <i class="bi bi-life-preserver text-danger"></i> Incident Center (Service Desk)
+            </h3>
+            <p class="text-muted m-0">
+                Manage blockers, failures, and errors reported during migration waves.
+            </p>              
+        </div>
+    
+        <div class="col-md-5 text-end">
+            <div class="card bg-white shadow-sm d-inline-block">
+                <div class="card-body py-2 px-3">
+                    <span class="text-danger fw-bold me-3" title="Incidentes Abertos nesta lista">
+                        <i class="bi bi-exclamation-circle-fill"></i> {{ .TotalOpen }} Filtered Open
+                    </span>
+    
+                    <span class="text-dark fw-bold border-start ps-3 me-3" title="Críticos Abertos nesta lista">
+                        <i class="bi bi-lightning-fill text-warning"></i> {{ .TotalCritical }} Critical
+                    </span>
+    
+                    <span class="text-success fw-bold border-start ps-3" title="Incidentes Resolvidos nesta lista">
+                        <i class="bi bi-check-circle-fill"></i> {{ .TotalResolved }} Resolved
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body py-3 bg-white rounded">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Hostname</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+                    <input type="text" id="filterHostname" class="form-control border-start-0" 
+                           placeholder="..." value="{{ .FilterHostname }}" 
+                           onkeydown="if(event.key === 'Enter') applyIncidentFilters()">
+                </div>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Known Problem</label>
+                <select id="filterProblem" class="form-select" onchange="applyIncidentFilters()">
+                    <option value="">All</option>
+                    <option value="0" {{ if eq .FilterProblem "0" }}selected{{ end }}>Not Classified</option>
+                    {{ range .KnownProblems }}
+                    <option value="{{ .ID }}" {{ if eq (printf "%d" .ID) $.FilterProblem }}selected{{ end }}>{{ .Title }}</option>
+                    {{ end }}
+                </select>
+            </div>
+
+             <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Category</label>
+                <select id="filterCategory" class="form-select" onchange="applyIncidentFilters()">
+                    <option value="">All</option>
+                    <option value="MTV Issue">MTV Issue</option>
+                    <option value="OCP Issue">OCP Issue</option>
+                    <option value="SO Issue">SO Issue</option>
+                    <option value="Machine Validation Failure">Machine Validation Failure</option>
+                    <option value="Pre-Machine Validation Failure">Pré-Validação</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Severity</label>
+                <select id="filterSeverity" class="form-select" onchange="applyIncidentFilters()">
+                    <option value="">All</option>
+                    <option value="CRITICAL" class="text-danger fw-bold" {{ if eq .FilterSeverity "CRITICAL" }}selected{{ end }}>Critical</option>
+                    <option value="HIGH" {{ if eq .FilterSeverity "HIGH" }}selected{{ end }}>High</option>
+                    <option value="MEDIUM" {{ if eq .FilterSeverity "MEDIUM" }}selected{{ end }}>Medium</option>
+                    <option value="LOW" {{ if eq .FilterSeverity "LOW" }}selected{{ end }}>Low</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Status</label>
+                <select id="filterStatus" class="form-select" onchange="applyIncidentFilters()">
+                    <option value="open" {{ if eq .FilterStatus "open" }}selected{{ end }}>Opened</option>
+                    <option value="resolved" {{ if eq .FilterStatus "resolved" }}selected{{ end }}>Resolved</option>
+                    <option value="all" {{ if eq .FilterStatus "all" }}selected{{ end }}>All</option>
+                </select>
+            </div>
+
+            <div class="col-md-1">
+                <a href="/incidents" class="btn btn-outline-secondary w-100" title="Limpar Filtros">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 8%;">Status</th>
+                            <th style="width: 8%;">Severity</th>
+                            <th style="width: 12%;">Category</th> <th style="width: 15%;">Affected VM</th>
+                            <th style="width: 25%;">Issue & Description</th>
+                            <th style="width: 10%;">Reported By</th>
+                            <th style="width: 8%;">Date</th>
+                            <th style="width: 14%;" class="text-end">Actions</th>                            
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{ range .Incidents }}
+                        <tr class="{{ if .IsOpen }}table-active{{ else }}opacity-75 bg-light{{ end }}">
+                            
+                            <td>
+                                {{ if .IsOpen }}
+                                    <span class="badge bg-danger rounded-pill">Open</span>
+                                {{ else }}
+                                    <span class="badge bg-success rounded-pill">Resolved</span>
+                                {{ end }}
+                            </td>
+
+                            <td>
+                                {{ if eq .Severity "CRITICAL" }}<span class="badge bg-danger">Critical</span>
+                                {{ else if eq .Severity "HIGH" }}<span class="badge bg-warning text-dark">HIGH</span>
+                                {{ else if eq .Severity "MEDIUM" }}<span class="badge bg-secondary">MÉDIO</span>
+                                {{ else }}<span class="badge bg-light text-dark border">LOW</span>{{ end }}
+                            </td>
+
+                            <td>
+                                <span class="badge bg-secondary text-light">{{ if .Category }}{{ .Category }}{{ else }}-{{ end }}</span>
+                            </td>
+
+                            <td class="fw-bold text-primary">{{ .VM.Hostname }}</td>
+
+                            <td>
+                                {{ if .KnownProblemID }}
+                                    <span class="badge bg-info text-dark kp-badge">
+                                        <i class="bi bi-bookmark-star"></i> {{ .KnownProblem.Title }}
+                                    </span>
+                                    <br>
+                                {{ end }}
+                                
+                                <div class="desc-cell text-muted small fst-italic" title="{{ .Description }}">
+                                    {{ .Description }}
+                                </div>
+                            </td>
+
+                            <td class="small text-secondary">
+                                <i class="bi bi-person"></i> {{ .User.Username }}
+                            </td>
+
+                            <td class="small text-muted">{{ .CreatedAt.Format "02/01 15:04" }}</td>
+
+                            <td class="text-end">
+                                {{ if .IsOpen }}
+                                    <button class="btn btn-sm btn-outline-primary me-1" 
+                                            title="Edit Incident Details"
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#modalDetails"
+                                            onclick="setupModal('edit', '{{.ID}}', '{{.Description}}', '{{.Severity}}', '{{if .KnownProblemID}}{{.KnownProblemID}}{{else}}0{{end}}', '', '{{.Category}}')">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+
+                                    <button class="btn btn-sm btn-success" 
+                                            title="Close Incident"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalResolve"
+                                            onclick="setupResolve('{{.ID}}')">
+                                        <i class="bi bi-check-lg"></i>
+                                    </button>
+                                {{ else }}
+                                    <button class="btn btn-sm btn-outline-secondary" 
+                                            title="View Details"
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#modalDetails"
+                                            onclick="setupModal('view', '{{.ID}}', '{{.Description}}', '{{.Severity}}', '{{if .KnownProblemID}}{{.KnownProblemID}}{{else}}0{{end}}', '{{.ResolutionNotes}}', '{{.Category}}')">
+                                        <i class="bi bi-eye"></i> Details
+                                    </button>
+                                {{ end }}
+                            </td>
+                        </tr>
+                        {{ else }}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-emoji-sunglasses display-4"></i><br>
+                                <span class="mt-2 d-block">There are currently no reported incidents.</span>
+                            </td>
+                        </tr>
+                        {{ end }}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white text-muted small">
+            * Resolved incidents remain in the history for auditing purposes.
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDetails" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formDetails" method="POST" action="">
+                <div class="modal-header" id="modalHeader">
+                    <h5 class="modal-title" id="modalTitle">Incident Details</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Issue Category (Origin)</label>
+                        <select name="category" id="editCategory" class="form-select" required>
+                            <option value="MTV Issue">MTV Issue</option>
+                            <option value="OCP Issue">OCP Issue</option>
+                            <option value="SO Issue">SO Issue</option>
+                            <option value="Machine Validation Failure">Machine Validation Failure</option>
+                            <option value="Pre-Machine Validation Failure">Pre-Machine Validation Failure</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Known Problem (KB)</label>
+                        <select name="known_problem_id" id="editKnownProblem" class="form-select">
+                            <option value="0">Other / Uncategorized</option>
+                            {{ range .KnownProblems }}
+                                <option value="{{ .ID }}">{{ .Title }}</option>
+                            {{ end }}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Severity</label>
+                        <select name="severity" id="editSeverity" class="form-select">
+                            <option value="LOW">Low (Cosmetic / Log)</option>
+                            <option value="MEDIUM">Medium (Workaround Available)</option>
+                            <option value="HIGH">High (Partial Impact)</option>
+                            <option value="CRITICAL" class="text-danger fw-bold">Critical (Blocking)</option>                            
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Issue Description (Log)</label>
+                        <textarea name="description" id="editDescription" class="form-control font-monospace" rows="5" required></textarea>
+                    </div>
+
+                    <div class="mb-3" id="divResolution" style="display:none;">
+                        <label class="form-label fw-bold text-success"><i class="bi bi-check-circle-fill"></i> Conclusion / Solution</label>
+                        <textarea id="viewResolution" class="form-control bg-light border-success" rows="3" readonly></textarea>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalResolve" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-success">
+            <form id="formResolve" method="POST" action="">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">Resolver Incidente</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Ao marcar como resolvido, o incidente será encerrado.</p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Notas de Resolução (Obrigatório)</label>
+                        <textarea name="resolution_notes" class="form-control" rows="3" required placeholder="Descreva o que foi feito para corrigir..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success fw-bold">Confirmar Resolução</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // Se o seu incident.js estiver separado, você deve alterar a assinatura da função setupModal lá.
+    // Aqui estou sobrescrevendo para garantir que funcione se estiver inline ou cacheado.
+    function setupModal(mode, id, desc, severity, kpID, resNotes, category) {
+        const form = document.getElementById('formDetails');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalHeader = document.getElementById('modalHeader');
+        const btnSave = document.getElementById('btnSave');
+        
+        // Campos
+        const editDesc = document.getElementById('editDescription');
+        const editSev = document.getElementById('editSeverity');
+        const editKP = document.getElementById('editKnownProblem');
+        const editCat = document.getElementById('editCategory'); // Novo
+        const divRes = document.getElementById('divResolution');
+        const viewRes = document.getElementById('viewResolution');
+
+        if (mode === 'edit') {
+            form.action = '/incident/update/' + id;
+            modalTitle.innerText = 'Edit Incident #' + id;
+            modalHeader.className = 'modal-header bg-primary text-white';
+            
+            editDesc.value = desc;
+            editDesc.readOnly = false;
+            
+            editSev.value = severity;
+            editSev.disabled = false;
+            
+            editKP.value = kpID;
+            editKP.disabled = false;
+
+            if (editCat) {
+                editCat.value = category || "MTV Issue";
+                editCat.disabled = false;
+            }
+
+            divRes.style.display = 'none';
+            btnSave.style.display = 'block';
+
+        } else {
+            // View Only
+            modalTitle.innerText = 'Incident #' + id + ' (Resolved)';
+            modalHeader.className = 'modal-header bg-secondary text-white';
+            
+            editDesc.value = desc;
+            editDesc.readOnly = true;
+            
+            editSev.value = severity;
+            editSev.disabled = true;
+            
+            editKP.value = kpID;
+            editKP.disabled = true;
+
+            if (editCat) {
+                editCat.value = category || "MTV Issue";
+                editCat.disabled = true;
+            }
+
+            divRes.style.display = 'block';
+            viewRes.value = resNotes;
+            btnSave.style.display = 'none';
+        }
+    }
+
+    function setupResolve(id) {
+        const form = document.getElementById('formResolve');
+        // Atualiza o 'action' para a rota que existe no main.go
+        form.action = '/incident/resolve/' + id; 
+    }
+    
+    // Função de filtro simples
+    function applyIncidentFilters() {
+        const hostname = document.getElementById('filterHostname').value;
+        const problem = document.getElementById('filterProblem').value;
+        const severity = document.getElementById('filterSeverity').value;
+        const status = document.getElementById('filterStatus').value;
+        const category = document.getElementById('filterCategory').value; // Novo
+
+        let url = '/incidents?';
+        if(hostname) url += 'hostname=' + encodeURIComponent(hostname) + '&';
+        if(problem) url += 'problem=' + encodeURIComponent(problem) + '&';
+        if(severity) url += 'severity=' + encodeURIComponent(severity) + '&';
+        if(status) url += 'status=' + encodeURIComponent(status) + '&';
+        if(category) url += 'category=' + encodeURIComponent(category); // Novo
+
+        window.location.href = url;
+    }
+</script>
+
+</body>
+</html>

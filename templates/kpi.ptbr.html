@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>KPIs Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+
+    {{ template "_menu.html" . }}
+
+<div class="container mt-4 pb-5">
+    
+    <div class="card shadow-sm mb-4 border-0">
+        <div class="card-body bg-white rounded">
+            <form action="/kpi" method="GET" class="row g-2 align-items-end">
+
+                
+                <div class="col-md-2 border-start ps-3">
+                    <button type="button" class="btn btn-sm btn-outline-success w-100 fw-bold" onclick="prepareEmailReport()">
+                        <i class="bi bi-envelope-paper-fill"></i> Enviar Relatório
+                    </button>
+                </div>
+                
+                <div class="modal fade" id="modalEmailReport" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header bg-success text-white">
+                                <h5 class="modal-title"><i class="bi bi-send-check"></i> Enviar Relatório Gerencial</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p>O relatório será enviado para o seu e-mail cadastrado: <br>
+                                   <strong><span id="userEmailDisplay">{{ .UserEmail }}</span></strong>
+                                </p>
+                                <div class="alert alert-light border">
+                                    <small><i class="bi bi-info-circle"></i> O relatório incluirá o status atual, KPIs de performance e os gráficos visualizados na tela.</small>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="button" class="btn btn-success fw-bold" id="btnConfirmSend" onclick="sendReport()">
+                                    Confirmar Envio
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1"><i class="bi bi-diagram-3"></i> Cluster</label>
+                    <select name="cluster" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="Todos">Todos</option>
+                        {{ $sc := .SelectedCluster }}
+                        {{ range .AllClusters }}
+                        <option value="{{ . }}" {{ if eq . $sc }}selected{{ end }}>{{ . }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1"><i class="bi bi-tsunami"></i> Onda</label>
+                    <select name="wave" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="Todas">Todas</option>
+                        {{ $sw := .SelectedWave }}
+                        {{ range .AllWaves }}
+                        <option value="{{ . }}" {{ if eq . $sw }}selected{{ end }}>{{ . }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">De:</label>
+                    <input type="date" name="start" class="form-control form-control-sm" value="{{ .DateStart }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Até:</label>
+                    <input type="date" name="end" class="form-control form-control-sm" value="{{ .DateEnd }}">
+                </div>
+
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">
+                        <i class="bi bi-filter"></i> Ir
+                    </button>
+                </div>
+
+                <div class="col-md-3 text-end border-start ps-3">
+                    <label class="form-label small fw-bold text-muted mb-1 d-block">Período Rápido:</label>
+                    <div class="btn-group w-100" role="group">
+                        <a href="/kpi?range=24h&cluster={{.SelectedCluster}}&wave={{.SelectedWave}}"  
+                           class="btn btn-sm {{ if eq .SelectedRange "24h" }}btn-secondary{{ else }}btn-outline-secondary{{ end }}">24h</a>
+                        
+                        <a href="/kpi?range=7d&cluster={{.SelectedCluster}}&wave={{.SelectedWave}}"  
+                           class="btn btn-sm {{ if eq .SelectedRange "7d" }}btn-secondary{{ else }}btn-outline-secondary{{ end }}">7d</a>
+                        
+                        <a href="/kpi?range=30d&cluster={{.SelectedCluster}}&wave={{.SelectedWave}}"  
+                           class="btn btn-sm {{ if eq .SelectedRange "30d" }}btn-secondary{{ else }}btn-outline-secondary{{ end }}">30d</a>
+                        
+                        <a href="/kpi" class="btn btn-sm btn-outline-danger" title="Limpar Filtros"><i class="bi bi-x-lg"></i></a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-5 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Total VMs</div>
+                    <div class="display-5">{{ .TotalVMs }}</div>
+                    <small class="text-muted">No período selecionado</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-5 border-success">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Taxa de Sucesso</div>
+                    <div class="display-5">{{ .SuccessRate }}<small class="fs-6">%</small></div>
+                    <small class="text-muted" style="font-size: 0.7em;">(Sem Rollback)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-5 border-info">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Tempo Médio</div>
+                    <div class="display-5">{{ .AvgMigrationTime }}<small class="fs-6">min</small></div>
+                    <small class="text-muted" style="font-size: 0.7em;">(Fase de Migração)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-5 border-danger">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-bold">Rollbacks</div>
+                    <div class="display-5">{{ index .StatusCount "ROLLBACK" }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card shadow-sm border-danger">
+                <div class="card-header bg-danger text-white fw-bold">
+                    <i class="bi bi-bug-fill"></i> Top Máquinas com Problemas Conhecidos
+                </div>
+                <div class="card-body" style="position: relative; height: 350px;">
+                    <canvas id="incidentMixChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-primary">
+                <div class="card-header bg-primary text-white fw-bold">
+                    <i class="bi bi-thermometer-half"></i> Cold vs Warm
+                </div>
+                <div class="card-body" style="position: relative; height: 350px;">
+                    <canvas id="typeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-5">
+        <div class="col-12 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-bold">
+                    <i class="bi bi-graph-up"></i> Evolução Diária (Time Series)
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Status Geral</div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Progresso por Onda</div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="waveChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3 text-secondary border-bottom pb-2">
+        <i class="bi bi-hourglass-split"></i> Engenharia de Processo (Gargalos)
+    </h4>
+
+    <div class="row mb-4">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Tempo Médio por Estágio</div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="bottleneckChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Distribuição do Lead Time Total</div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="histogramChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-5">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100 border-warning">
+                <div class="card-header bg-warning text-dark fw-bold">
+                    <i class="bi bi-clock-history"></i> Tempo em PRE-CHECK (Espera)
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="preCheckChart"></canvas>
+                    <div class="small text-muted text-center mt-2">
+                        Tempo entre criação/agendamento e liberação.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100 border-success">
+                <div class="card-header bg-success text-white fw-bold">
+                    <i class="bi bi-check2-circle"></i> Tempo em POS-CHECK (Validação)
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="postCheckChart"></canvas>
+                    <div class="small text-muted text-center mt-2">
+                        Tempo de validação técnica após migração.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-5">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100 border-info">
+                <div class="card-header bg-info text-white fw-bold">
+                    <i class="bi bi-arrow-repeat"></i> Tempo em CUTOVER
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="cutoverChart"></canvas>
+                    <div class="small text-muted text-center mt-2">
+                        Tempo de cutover (troca de ambiente).
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100 border-danger">
+                <div class="card-header bg-danger text-white fw-bold">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Tempo de Duração de Incidentes
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="incidentDurationChart"></canvas>
+                    <div class="small text-muted text-center mt-2">
+                        Tempo que as VMs ficaram com incidente aberto.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100 border-info">
+                <div class="card-header bg-info text-white fw-bold">
+                    <i class="bi bi-clock"></i> Tempo Médio de Resolução
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <div class="text-center">
+                        <div class="display-3 fw-bold">{{ .AvgIncidentResolutionTime }}</div>
+                        <div class="text-muted">minutos</div>
+                        <small class="text-muted">Tempo médio para resolução de incidentes</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3 text-dark border-bottom pb-2">
+        <i class="bi bi-trophy"></i> Performance do Time
+    </h4>
+
+    <div class="row mb-5">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold text-primary">
+                    <i class="bi bi-check-circle-fill"></i> Top Migradores (VMs Concluídas)
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="userMigChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold text-success">
+                    <i class="bi bi-fire"></i> Top Resolvers (Incidentes Fechados)
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="userResChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3 text-danger border-bottom pb-2">
+        <i class="bi bi-shield-exclamation"></i> Qualidade & Capacidade
+    </h4>
+
+    <div class="row mb-5">
+        <div class="col-md-4">
+            <div class="card bg-danger text-white shadow mb-3">
+                <div class="card-body text-center">
+                    <h1 class="display-4 fw-bold">{{ .Critical24h }}</h1>
+                    <div class="text-uppercase small fw-bold">Incidentes Críticos (24h)</div>
+                </div>
+            </div>
+            <div class="card bg-primary text-white shadow">
+                <div class="card-body text-center">
+                    <h1 class="display-4 fw-bold">{{ .Headcount }}</h1>
+                    <div class="text-uppercase small fw-bold">Recursos Disponíveis</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">
+                    Horas Previstas vs. Consumidas por Onda
+                </div>
+                <div class="card-body" style="position: relative; height: 300px;">
+                    <canvas id="capacityChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+window.kpiData = {
+        status: {{ .StatusCount | json }},
+        wave: {{ .WaveProgress | json }},
+        daily: {{ .DailyMigration | json }},
+        capacity: {{ .WaveCapacity | json }},
+        avgStageTimes: {{ .AvgStageTimes | json }},
+        leadTimeHistogram: {{ .LeadTimeHistogram | json }},
+        preCheckHist: {{ .PreCheckHistogram | json }},
+        cutoverHist: {{ .CutoverHistogram | json }},
+        postCheckHist: {{ .PostCheckHistogram | json }},
+        userMigrations: {{ .UserMigrations | json }},
+        userResolutions: {{ .UserResolutions | json }},
+        incidentStats: {{ .IncidentStats | json }},
+        typeCount: {{ .TypeCount | json }},
+        incidentDurationHist: {{ .IncidentDurationHistogram | json }}
+    };
+</script>
+
+<script src="/static/js/kpi.js"></script>
+
+</body>
+</html>

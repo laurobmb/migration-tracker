@@ -1,0 +1,151 @@
+---
+- name: Auto-Configure Migration Tracker with Forklift/MTV
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    # --- VARIÁVEIS KUBERNETES/OCP ---
+    namespace_mtv: openshift-mtv
+    sa_name: migration-tracker-sa
+    sa_secret_name: migration-tracker-token 
+    mtv_inventory_route_name: forklift-inventory
+    
+    # --- VARIÁVEIS BANCO DE DADOS (lidas do .env / variáveis de ambiente) ---
+    # Execute com: set -a && source .env && set +a && ansible-playbook playbooks/configure-ovirt.yml
+    db_host: "{{ lookup('env', 'DB_HOST') | default('localhost', true) }}"
+    db_port: "{{ (lookup('env', 'DB_PORT') | default('5433', true)) | int }}"
+    db_user: "{{ lookup('env', 'DB_USER') | default('migration_user', true) }}"
+    db_pass: "{{ lookup('env', 'DB_PASSWORD') }}"
+    db_name: "{{ lookup('env', 'DB_NAME') | default('migration_tracker', true) }}"
+
+  tasks:
+    # ---------------------------------------------------------
+    # 1. PREPARAÇÃO DE ACESSO (ServiceAccount & Token)
+    # ---------------------------------------------------------
+    - name: Criar ServiceAccount para o Tracker
+      kubernetes.core.k8s:
+        api_version: v1
+        kind: ServiceAccount
+        name: "{{ sa_name }}"
+        namespace: "{{ namespace_mtv }}"
+        state: present
+
+    - name: Atribuir permissão de 'view'
+      kubernetes.core.k8s:
+        api_version: rbac.authorization.k8s.io/v1
+        kind: RoleBinding
+        name: "{{ sa_name }}-view"
+        namespace: "{{ namespace_mtv }}"
+        definition:
+          subjects:
+            - kind: ServiceAccount
+              name: "{{ sa_name }}"
+              namespace: "{{ namespace_mtv }}"
+          roleRef:
+            kind: ClusterRole
+            name: view
+            apiGroup: rbac.authorization.k8s.io
+
+    - name: Criar Secret para Token
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: "{{ sa_secret_name }}"
+            namespace: "{{ namespace_mtv }}"
+            annotations:
+              kubernetes.io/service-account.name: "{{ sa_name }}"
+          type: kubernetes.io/service-account-token
+
+    - name: Ler o Token gerado
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Secret
+        name: "{{ sa_secret_name }}"
+        namespace: "{{ namespace_mtv }}"
+      register: secret_info
+      until: secret_info.resources | length > 0 and secret_info.resources[0].data.token is defined
+      retries: 5
+      delay: 2
+
+    - name: Definir Fato do Token
+      ansible.builtin.set_fact:
+        forklift_token: "{{ secret_info.resources[0].data.token | b64decode }}"
+
+    # ---------------------------------------------------------
+    # 2. DESCOBERTA DO AMBIENTE
+    # ---------------------------------------------------------
+    
+    # --- NOVO: Descobre a URL da API do OpenShift (K8s API) ---
+    - name: Obter URL da API do OpenShift
+      ansible.builtin.command: oc whoami --show-server
+      register: ocp_api_result
+      changed_when: false
+
+    - name: Definir Fato da API URL
+      ansible.builtin.set_fact:
+        ocp_api_url: "{{ ocp_api_result.stdout }}"
+
+    - name: Obter Rota do Inventário (MTV)
+      kubernetes.core.k8s_info:
+        api_version: route.openshift.io/v1
+        kind: Route
+        name: "{{ mtv_inventory_route_name }}"
+        namespace: "{{ namespace_mtv }}"
+      register: route_info
+
+    - name: Buscar Providers vSphere
+      kubernetes.core.k8s_info:
+        api_version: forklift.konveyor.io/v1beta1
+        kind: Provider
+        namespace: "{{ namespace_mtv }}"
+      register: providers_list
+
+    - name: Encontrar primeiro Provider vSphere
+      ansible.builtin.set_fact:
+        vsphere_provider: "{{ item }}"
+      loop: "{{ providers_list.resources }}"
+      when: item.spec.type == 'vsphere'
+      no_log: true
+
+    - name: Montar URL Final do Inventário
+      ansible.builtin.set_fact:
+        final_url: "https://{{ route_info.resources[0].spec.host }}/providers/vsphere/{{ vsphere_provider.metadata.uid }}/vms"
+      when: route_info.resources | length > 0 and vsphere_provider is defined
+
+    - name: Validar dados descobertos
+      fail:
+        msg: "Dados incompletos. Verifique se o Forklift está instalado e configurado."
+      when: final_url is not defined or ocp_api_url is not defined
+
+    # ---------------------------------------------------------
+    # 3. ATUALIZAÇÃO DO BANCO (Módulo PostgreSQL Nativo)
+    # ---------------------------------------------------------
+    - name: Gravar Configurações no Banco de Dados
+      community.postgresql.postgresql_query:
+        db: "{{ db_name }}"
+        login_host: "{{ db_host }}"
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_pass }}"
+        port: "{{ db_port }}"
+        query: >-
+          INSERT INTO app_configs (key, value)
+          VALUES ('{{ item.key }}', '{{ item.value }}')
+          ON CONFLICT (key) 
+          DO UPDATE SET value = EXCLUDED.value;
+      loop:
+        - { key: 'forklift_url',   value: "{{ final_url }}" }
+        - { key: 'forklift_token', value: "{{ forklift_token }}" }
+        - { key: 'ocp_api_url',    value: "{{ ocp_api_url }}" }  # <--- NOVA CHAVE
+      delegate_to: localhost
+      register: db_result
+
+    - name: Resultado Final
+      debug:
+        msg: 
+          - "✅ Configuração salva com sucesso!"
+          - "API OpenShift: {{ ocp_api_url }}"
+          - "Inventário MTV: {{ final_url }}"
