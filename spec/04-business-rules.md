@@ -288,7 +288,7 @@ Accepts `.md` or `.adoc` files. Parses the following section markers:
 | `## ISSUE TITLE` | `title` |
 | `## SEVERITY` | `severity` |
 | `## AFFECTED` | `affected_vm` |
-| `## REDHAT` | `rhel_case` |
+| `## SUPPORT_CASE` | `support_case` |
 | `## DESCRIPTION` | `description` |
 | `## SOLUTION` | `workaround` |
 
@@ -297,7 +297,7 @@ Accepts `.md` or `.adoc` files. Parses the following section markers:
 - Empty body section → stored as `"-"`
 - `ISSUE TITLE` empty after trim → error
 - `SEVERITY` empty after trim → error
-- Long strings truncated: `Title` 254 chars, `Severity` 49 chars, `AffectedVM` 254 chars, `RHELCase` 254 chars
+- Long strings truncated: `Title` 254 chars, `Severity` 49 chars, `AffectedVM` 254 chars, `SupportCase` 254 chars
 
 ---
 

@@ -69,7 +69,7 @@ func SaveKnowledgeBase(c *gin.Context) {
 	title := c.PostForm("title")
 	severity := c.PostForm("severity")
 	affectedVM := c.PostForm("affected_vm")
-	rhelCase := c.PostForm("rhel_case")
+	supportCase := c.PostForm("support_case")
 	description := c.PostForm("description")
 	workaround := c.PostForm("workaround")
 
@@ -94,7 +94,7 @@ func SaveKnowledgeBase(c *gin.Context) {
 	problem.Title = title
 	problem.Severity = severity
 	problem.AffectedVM = affectedVM
-	problem.RHELCase = rhelCase
+	problem.SupportCase = supportCase
 	problem.Description = description
 	problem.Workaround = workaround
 	problem.UpdatedByID = userID
@@ -151,7 +151,7 @@ func ImportKnowledgeBase(c *gin.Context) {
 		Title:       limitString(kb.Title, 255),
 		Severity:    limitString(strings.ToUpper(kb.Severity), 50),
 		AffectedVM:  limitString(kb.AffectedVM, 255),
-		RHELCase:    limitString(kb.RedHat, 255),
+		SupportCase: limitString(kb.SupportCase, 255),
 		Description: kb.Description,
 		Workaround:  kb.Solution,
 		CreatedByID: userID,
@@ -181,7 +181,7 @@ type parsedKB struct {
 	Title       string
 	Severity    string
 	AffectedVM  string
-	RedHat      string
+	SupportCase string
 	Description string
 	Solution    string
 }
@@ -200,7 +200,7 @@ func parseKBFile(content, ext string) (*parsedKB, error) {
 
 	filled := map[string]bool{
 		"TITLE": false, "SEVERITY": false, "AFFECTED": false,
-		"REDHAT": false, "DESCRIPTION": false, "SOLUTION": false,
+		"SUPPORT_CASE": false, "DESCRIPTION": false, "SOLUTION": false,
 	}
 
 	lineCount := 0
@@ -239,8 +239,8 @@ func parseKBFile(content, ext string) (*parsedKB, error) {
 			case "AFFECTED":
 				currentSection = "AFFECTED"
 				isHeader = true
-			case "REDHAT":
-				currentSection = "REDHAT"
+			case "SUPPORT_CASE":
+				currentSection = "SUPPORT_CASE"
 				isHeader = true
 			case "DESCRIPTION":
 				currentSection = "DESCRIPTION"
@@ -274,9 +274,9 @@ func parseKBFile(content, ext string) (*parsedKB, error) {
 		case "AFFECTED":
 			result.AffectedVM = line
 			filled["AFFECTED"] = true
-		case "REDHAT":
-			result.RedHat = line
-			filled["REDHAT"] = true
+		case "SUPPORT_CASE":
+			result.SupportCase = line
+			filled["SUPPORT_CASE"] = true
 		case "DESCRIPTION":
 			result.Description += line + "\n"
 			filled["DESCRIPTION"] = true
@@ -322,7 +322,7 @@ func parseKBFile(content, ext string) (*parsedKB, error) {
 	result.Title = strings.TrimSpace(result.Title)
 	result.Severity = strings.TrimSpace(result.Severity)
 	result.AffectedVM = strings.TrimSpace(result.AffectedVM)
-	result.RedHat = strings.TrimSpace(result.RedHat)
+	result.SupportCase = strings.TrimSpace(result.SupportCase)
 	result.Description = strings.TrimSpace(result.Description)
 	result.Solution = strings.TrimSpace(result.Solution)
 
@@ -407,9 +407,9 @@ func ExportKnowledgeBase(c *gin.Context) {
 		fmt.Fprintf(c.Writer, "== AFFECTED\n%s\n\n", affected)
 		
 		// Trata campo vazio
-		rhel := p.RHELCase
-		if rhel == "" { rhel = "-" }
-		fmt.Fprintf(c.Writer, "== REDHAT\n%s\n\n", rhel)
+		supportCase := p.SupportCase
+		if supportCase == "" { supportCase = "-" }
+		fmt.Fprintf(c.Writer, "== SUPPORT_CASE\n%s\n\n", supportCase)
 		
 		fmt.Fprintf(c.Writer, "== DESCRIPTION\n%s\n\n", p.Description)
 		

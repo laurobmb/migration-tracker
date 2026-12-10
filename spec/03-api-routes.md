@@ -431,7 +431,7 @@ Loads all non-deleted KnownProblems ordered by `updated_at DESC`, preloads `Crea
 **Auth:** AuthRequired  
 **Content-Type:** `application/x-www-form-urlencoded`
 
-**Form fields:** `id`, `title`, `severity`, `affected_vm`, `rhel_case`, `description`, `workaround`
+**Form fields:** `id`, `title`, `severity`, `affected_vm`, `support_case`, `description`, `workaround`
 
 **Logic:**
 - `id == ""` or `id == "new"` → CREATE + history `change_type = "CREATE"`
@@ -452,7 +452,7 @@ Loads all non-deleted KnownProblems ordered by `updated_at DESC`, preloads `Crea
 **Validation rules:**
 - File required — else 400 HTML error
 - Extension must be `.md` or `.adoc` — else 400
-- Parser requires exact section headers: `ISSUE TITLE`, `SEVERITY`, `AFFECTED`, `REDHAT`, `DESCRIPTION`, `SOLUTION`
+- Parser requires exact section headers: `ISSUE TITLE`, `SEVERITY`, `AFFECTED`, `SUPPORT_CASE`, `DESCRIPTION`, `SOLUTION`
 - `ISSUE TITLE` and `SEVERITY` cannot be empty
 
 **Side effect:** Creates KnownProblem + `KnownProblemHistory` with `change_type = "IMPORT"`

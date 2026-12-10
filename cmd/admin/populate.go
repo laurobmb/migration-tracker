@@ -70,7 +70,7 @@ func handlePopulate(db *sql.DB) {
 	// ====================================================================
 	clusters := []string{"Cluster-Alpha", "Cluster-Bravo", "Cluster-Charlie", "Cluster-Delta"}
 	ondas := []string{"wave1", "wave2", "wave3", "wave4", "wave5", "wave6", "wave7", "wave8", "wave9", "wave10"}
-	vmsPerWave := 200
+	vmsPerWave := 10
 
 	tx, _ := db.Begin()
 
@@ -212,7 +212,7 @@ func handleSeedCatalog(db *sql.DB) {
 		Description string
 		Workaround  string
 		AffectedVM  string
-		RHELCase    string
+		SupportCase string
 	}
 
 	// Lista completa solicitada (com descrições adicionadas para não ficarem vazias)
@@ -223,7 +223,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Migrated VM cannot ping default gateway. Logs show 'Network unreachable'. ARP table incomplete.",
 			Workaround:  "1. Access VM Console.\n2. Check /etc/sysconfig/network-scripts.\n3. Run 'nmcli networking off && nmcli networking on'.\n4. Check VLAN ID.",
 			AffectedVM:  "All Linux VMs",
-			RHELCase:    "https://access.redhat.com/solutions/12345",
+			SupportCase: "https://support.example.com/solutions/12345",
 		},
 		{
 			Title:       "Disk Full / I/O Wait",
@@ -231,7 +231,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Filesystem is 100% full causing application crash or high I/O wait times post-migration.",
 			Workaround:  "1. Check disk usage: 'df -h'.\n2. Identify large files in /var/log or /tmp.\n3. Expand PVC or clean up files.",
 			AffectedVM:  "Databases/Log Servers",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 		{
 			Title:       "Kernel Panic / Boot Loop",
@@ -239,7 +239,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "VM enters infinite reboot loop. Error: 'Dracut: fatal error'. Missing virtio drivers.",
 			Workaround:  "1. Boot into Rescue Mode.\n2. Run 'dracut -f --add-drivers virtio_scsi'.\n3. Reinstall GRUB.\n4. Reboot.",
 			AffectedVM:  "RHEL 7.9 Legacy",
-			RHELCase:    "https://access.redhat.com/solutions/67890",
+			SupportCase: "https://support.example.com/solutions/67890",
 		},
 		{
 			Title:       "Application Service Down",
@@ -247,7 +247,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Systemd service fails to start or times out. Logs indicate missing dependencies or wrong IP binding.",
 			Workaround:  "1. Check 'systemctl status <service>'.\n2. Verify application config files for hardcoded IPs.\n3. Update configs and restart service.",
 			AffectedVM:  "App Servers",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 		{
 			Title:       "Backup Agent Failure",
@@ -255,7 +255,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Legacy backup agent fails to connect to master server due to network changes.",
 			Workaround:  "1. Uninstall legacy agent.\n2. Install new OADP/Velero agent or reconfigure target IP.",
 			AffectedVM:  "All",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 		{
 			Title:       "Permission / Access Denied",
@@ -263,7 +263,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Application cannot write to mounted volumes. SELinux denials logged.",
 			Workaround:  "1. Check 'ausearch -m avc -ts recent'.\n2. Apply correct context: 'chcon -Rt svirt_sandbox_file_t /path'.\n3. Check FS permissions (chmod/chown).",
 			AffectedVM:  "RHEL 8/9",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 		{
 			Title:       "Other / Not Listed",
@@ -271,7 +271,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "Uncategorized issues or cosmetic errors.",
 			Workaround:  "1. Check system logs (/var/log/messages).\n2. Create a new specific Incident if critical.",
 			AffectedVM:  "-",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 		{
 			Title:       "Startup Failure",
@@ -279,7 +279,7 @@ func handleSeedCatalog(db *sql.DB) {
 			Description: "VM hangs during boot process. Console shows timeout waiting for device.",
 			Workaround:  "1. Check /etc/fstab for UUID mismatches.\n2. Remove mounts for missing disks.\n3. Reboot.",
 			AffectedVM:  "All",
-			RHELCase:    "",
+			SupportCase: "",
 		},
 	}
 
@@ -299,7 +299,7 @@ func handleSeedCatalog(db *sql.DB) {
 	for _, p := range problems {
 		query := `
             INSERT INTO known_problems 
-            (title, severity, description, workaround, affected_vm, rhel_case, created_at, updated_at, created_by_id, updated_by_id) 
+            (title, severity, description, workaround, affected_vm, support_case, created_at, updated_at, created_by_id, updated_by_id) 
             VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), $7, $7)`
 
 		// Se adminID for 0, usa NULL (interface{} nil) para evitar erro de FK
@@ -310,7 +310,7 @@ func handleSeedCatalog(db *sql.DB) {
 			authorID = nil
 		}
 
-		_, err = db.Exec(query, p.Title, p.Severity, p.Description, p.Workaround, p.AffectedVM, p.RHELCase, authorID)
+		_, err = db.Exec(query, p.Title, p.Severity, p.Description, p.Workaround, p.AffectedVM, p.SupportCase, authorID)
 		if err != nil {
 			log.Printf("❌ Error inserting '%s': %v", p.Title, err)
 		} else {

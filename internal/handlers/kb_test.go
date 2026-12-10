@@ -63,7 +63,7 @@ func TestSaveKnowledgeBase_Create(t *testing.T) {
 	form.Add("description", "Descrição do erro para teste")
 	form.Add("workaround", "Reiniciar o teste")
 	form.Add("affected_vm", "vm-test-01")
-	form.Add("rhel_case", "CASE-12345")
+	form.Add("support_case", "CASE-12345")
 
 	req := httptest.NewRequest("POST", "/kb/save", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

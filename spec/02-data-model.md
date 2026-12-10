@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS known_problems (
     description  TEXT,
     workaround   TEXT,
     affected_vm  VARCHAR(255),
-    rhel_case    VARCHAR(255),
+    support_case VARCHAR(255),
     created_by_id INT REFERENCES users(id) ON DELETE SET NULL,
     updated_by_id INT REFERENCES users(id) ON DELETE SET NULL,
     created_at   TIMESTAMPTZ DEFAULT NOW(),
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS known_problems (
 | `Description` | `description` | `string` | `type:text` |
 | `Workaround` | `workaround` | `string` | `type:text` |
 | `AffectedVM` | `affected_vm` | `string` | — |
-| `RHELCase` | `rhel_case` | `string` | URL to Red Hat KB |
+| `SupportCase` | `support_case` | `string` | URL to Support Case / KB |
 | `CreatedByID` | `created_by_id` | `uint` | FK → users |
 | `CreatedBy` | — | `User` | `foreignKey:CreatedByID` |
 | `UpdatedByID` | `updated_by_id` | `uint` | FK → users |

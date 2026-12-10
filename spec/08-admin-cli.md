@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS known_problems (
     description   TEXT,
     workaround    TEXT,
     affected_vm   VARCHAR(255),
-    rhel_case     VARCHAR(255),
+    support_case  VARCHAR(255),
     created_by_id INT REFERENCES users(id) ON DELETE SET NULL,
     updated_by_id INT REFERENCES users(id) ON DELETE SET NULL,
     created_at    TIMESTAMPTZ DEFAULT NOW(),
@@ -182,11 +182,11 @@ Steps:
 
 ### 8 KB Articles (complete data)
 
-| Title | Severity | AffectedVM | RHELCase |
+| Title | Severity | AffectedVM | SupportCase |
 |-------|----------|-----------|---------|
-| Connectivity Failure (Network) | HIGH | All Linux VMs | https://access.redhat.com/solutions/12345 |
+| Connectivity Failure (Network) | HIGH | All Linux VMs | https://support.example.com/solutions/12345 |
 | Disk Full / I/O Wait | MEDIUM | Databases/Log Servers | — |
-| Kernel Panic / Boot Loop | CRITICAL | RHEL 7.9 Legacy | https://access.redhat.com/solutions/67890 |
+| Kernel Panic / Boot Loop | CRITICAL | RHEL 7.9 Legacy | https://support.example.com/solutions/67890 |
 | Application Service Down | HIGH | App Servers | — |
 | Backup Agent Failure | LOW | All | — |
 | Permission / Access Denied | MEDIUM | RHEL 8/9 | — |

@@ -32,7 +32,7 @@ func handleInitDB(db *sql.DB) {
 			description TEXT,
 			workaround TEXT,
 			affected_vm VARCHAR(255),
-			rhel_case VARCHAR(255),
+			support_case VARCHAR(255),
 			created_by_id INT REFERENCES users(id) ON DELETE SET NULL,
 			updated_by_id INT REFERENCES users(id) ON DELETE SET NULL,
 			created_at TIMESTAMPTZ DEFAULT NOW(),

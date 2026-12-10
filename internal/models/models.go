@@ -84,7 +84,7 @@ type KnownProblem struct {
 	Description string         `gorm:"type:text" json:"description"` // Detalhes do erro
 	Workaround  string         `gorm:"type:text" json:"workaround"`  // Solução passo a passo
 	AffectedVM  string         `json:"affected_vm"`                  // Ex: "bastion-01" ou "Todas Linux"
-	RHELCase    string         `json:"rhel_case"`                    // Link para ticket Red Hat
+	SupportCase string         `json:"support_case"`                 // Link para chamado/artigo de suporte
 
 	CreatedByID uint `json:"created_by_id"`
 	CreatedBy   User `gorm:"foreignKey:CreatedByID" json:"created_by"`
