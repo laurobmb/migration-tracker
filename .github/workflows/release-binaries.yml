@@ -1,0 +1,95 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (ex: v1.5.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Binaries and Publish GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve release version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build cross-platform binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.tag }}"
+          DIST_DIR="dist"
+          mkdir -p "$DIST_DIR"
+
+          targets=(
+            "linux amd64"
+            "linux arm64"
+            "darwin amd64"
+            "darwin arm64"
+            "windows amd64"
+          )
+
+          for target in "${targets[@]}"; do
+            read -r GOOS GOARCH <<< "$target"
+            EXT=""
+            [ "$GOOS" = "windows" ] && EXT=".exe"
+
+            PKG_NAME="migration-tracker-${VERSION}-${GOOS}-${GOARCH}"
+            STAGE_DIR="${DIST_DIR}/${PKG_NAME}"
+            mkdir -p "$STAGE_DIR"
+
+            echo "Building ${GOOS}/${GOARCH}..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -ldflags="-s -w" \
+              -o "${STAGE_DIR}/migration-tracker${EXT}" ./cmd/api
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -ldflags="-s -w" \
+              -o "${STAGE_DIR}/admin-cli${EXT}" ./cmd/admin
+
+            cp -r templates static .env.example README.md "$STAGE_DIR/"
+
+            if [ "$GOOS" = "windows" ]; then
+              (cd "$DIST_DIR" && zip -rq "${PKG_NAME}.zip" "$PKG_NAME")
+            else
+              tar -czf "${DIST_DIR}/${PKG_NAME}.tar.gz" -C "$DIST_DIR" "$PKG_NAME"
+            fi
+
+            rm -rf "$STAGE_DIR"
+          done
+
+          (cd "$DIST_DIR" && sha256sum *.tar.gz *.zip > checksums.txt)
+          ls -lh "$DIST_DIR"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "Migration Tracker ${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt

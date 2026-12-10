@@ -1,5 +1,7 @@
 # --- Build Stage ---
-FROM golang:1.25-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 WORKDIR /app
 
 # Copia dependências
@@ -10,10 +12,10 @@ RUN go mod download
 COPY . .
 
 # 1. Compila a API
-RUN CGO_ENABLED=0 GOOS=linux go build -o migration-tracker ./cmd/api
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w" -o migration-tracker ./cmd/api
 
-# 2. Compila o Admin CLI (ADICIONADO)
-RUN CGO_ENABLED=0 GOOS=linux go build -o admin-cli ./cmd/admin
+# 2. Compila o Admin CLI
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w" -o admin-cli ./cmd/admin
 
 # --- Run Stage ---
 FROM alpine:latest
@@ -29,7 +31,6 @@ COPY --from=builder /app/admin-cli .
 # Copia arquivos estáticos
 COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/static ./static
-COPY --from=builder /app/.env .
 
 EXPOSE 8080
 
